@@ -153,8 +153,31 @@ function initDreams() {
   }
 }
 
+function ensureDreamImages(dream) {
+  if (!dream.images || !Array.isArray(dream.images)) {
+    dream.images = extractImages(dream.content);
+  }
+  return dream;
+}
+
+function migrateDreamsImages() {
+  const dreams = readJSON(DREAMS_FILE);
+  let changed = false;
+  for (const dream of dreams) {
+    if (!dream.images || !Array.isArray(dream.images)) {
+      dream.images = extractImages(dream.content);
+      changed = true;
+    }
+  }
+  if (changed) {
+    writeJSON(DREAMS_FILE, dreams);
+    console.log('已为历史梦境补全意象词字段');
+  }
+}
+
 initUsers();
 initDreams();
+migrateDreamsImages();
 
 function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
@@ -187,7 +210,9 @@ app.post('/api/login', (req, res) => {
 });
 
 app.get('/api/dreams', authenticateToken, (req, res) => {
-  const dreams = readJSON(DREAMS_FILE).filter(d => d.userId === req.user.id);
+  const dreams = readJSON(DREAMS_FILE)
+    .filter(d => d.userId === req.user.id)
+    .map(ensureDreamImages);
   res.json(dreams.sort((a, b) => new Date(b.date) - new Date(a.date)));
 });
 
@@ -215,7 +240,9 @@ app.post('/api/dreams', authenticateToken, (req, res) => {
 });
 
 app.get('/api/dreams/random', authenticateToken, (req, res) => {
-  const userDreams = readJSON(DREAMS_FILE).filter(d => d.userId === req.user.id);
+  const userDreams = readJSON(DREAMS_FILE)
+    .filter(d => d.userId === req.user.id)
+    .map(ensureDreamImages);
   if (userDreams.length === 0) {
     return res.status(404).json({ error: '还没有梦境记录' });
   }
@@ -249,14 +276,14 @@ app.get('/api/stats/monthly', authenticateToken, (req, res) => {
 });
 
 app.get('/api/images/stats', authenticateToken, (req, res) => {
-  const userDreams = readJSON(DREAMS_FILE).filter(d => d.userId === req.user.id);
+  const userDreams = readJSON(DREAMS_FILE)
+    .filter(d => d.userId === req.user.id)
+    .map(ensureDreamImages);
   const imageCount = {};
 
   for (const dream of userDreams) {
-    if (dream.images) {
-      for (const img of dream.images) {
-        imageCount[img] = (imageCount[img] || 0) + 1;
-      }
+    for (const img of dream.images) {
+      imageCount[img] = (imageCount[img] || 0) + 1;
     }
   }
 
@@ -269,10 +296,10 @@ app.get('/api/images/stats', authenticateToken, (req, res) => {
 
 app.get('/api/dreams/by-image/:image', authenticateToken, (req, res) => {
   const image = decodeURIComponent(req.params.image);
-  const userDreams = readJSON(DREAMS_FILE).filter(d => {
-    if (d.userId !== req.user.id) return false;
-    return d.images && d.images.includes(image);
-  });
+  const userDreams = readJSON(DREAMS_FILE)
+    .filter(d => d.userId === req.user.id)
+    .map(ensureDreamImages)
+    .filter(d => d.images.includes(image));
   res.json(userDreams.sort((a, b) => new Date(b.date) - new Date(a.date)));
 });
 
