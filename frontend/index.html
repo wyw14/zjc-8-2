@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>梦境碎片收集系统</title>
-  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <script src="vue.global.prod.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -42,93 +42,135 @@
         </div>
       </header>
 
-      <main class="content">
-        <div class="stats-header">
-          <h2 class="section-title">📊 月度统计</h2>
-          <div class="stats-selector">
-            <select v-model="selectedYear" @change="onMonthChange">
-              <option v-for="y in yearOptions" :key="y" :value="y">{{ y }}年</option>
-            </select>
-            <select v-model="selectedMonth" @change="onMonthChange">
-              <option v-for="m in 12" :key="m" :value="m">{{ m }}月</option>
-            </select>
-          </div>
-        </div>
-        <div class="stats-section">
-          <div class="stat-card">
-            <div class="stat-number">{{ monthlyStats.count }}</div>
-            <div class="stat-label">{{ selectedMonth }}月梦境数</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-number">{{ monthlyStats.avgLucidity }}</div>
-            <div class="stat-label">平均清醒度</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-number">{{ dreams.length }}</div>
-            <div class="stat-label">总记录数</div>
-          </div>
-        </div>
-
-        <div class="two-columns">
-          <div class="card">
-            <h2>✨ 随机灵感</h2>
-            <div v-if="randomDream" class="random-dream">
-              <div class="dream-date">{{ randomDream.date }}</div>
-              <div class="dream-content">"{{ randomDream.content }}"</div>
-              <div class="dream-lucidity">
-                清醒度: <span v-for="n in 5" :key="n" class="star">{{ n <= randomDream.lucidity ? '★' : '☆' }}</span>
-              </div>
+      <div class="layout">
+        <aside class="sidebar">
+          <div class="card sidebar-card">
+            <h2>🌌 我的意象云</h2>
+            <div v-if="imageStats.length === 0" class="empty-dream">
+              还没有意象数据
             </div>
-            <div v-else class="empty-dream">
-              点击按钮抽取一条旧灵感
+            <div v-else class="image-cloud">
+              <span
+                v-for="img in imageStats"
+                :key="img.name"
+                class="image-tag"
+                :class="{ active: selectedImage === img.name }"
+                :style="{ fontSize: getImageFontSize(img.count) }"
+                @click="filterByImage(img.name)"
+              >{{ img.name }} <small>({{ img.count }})</small></span>
             </div>
-            <button class="btn-primary btn-large" @click="fetchRandomDream">
-              🎲 随机抽取
+            <button
+              v-if="selectedImage"
+              class="btn-outline btn-small"
+              @click="clearImageFilter"
+              style="margin-top: 15px; width: 100%;"
+            >
+              清除筛选
             </button>
           </div>
+        </aside>
+
+        <main class="content">
+          <div class="stats-header">
+            <h2 class="section-title">📊 月度统计</h2>
+            <div class="stats-selector">
+              <select v-model="selectedYear" @change="onMonthChange">
+                <option v-for="y in yearOptions" :key="y" :value="y">{{ y }}年</option>
+              </select>
+              <select v-model="selectedMonth" @change="onMonthChange">
+                <option v-for="m in 12" :key="m" :value="m">{{ m }}月</option>
+              </select>
+            </div>
+          </div>
+          <div class="stats-section">
+            <div class="stat-card">
+              <div class="stat-number">{{ monthlyStats.count }}</div>
+              <div class="stat-label">{{ selectedMonth }}月梦境数</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-number">{{ monthlyStats.avgLucidity }}</div>
+              <div class="stat-label">平均清醒度</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-number">{{ displayedDreams.length }}</div>
+              <div class="stat-label">总记录数</div>
+            </div>
+          </div>
+
+          <div class="two-columns">
+            <div class="card">
+              <h2>✨ 随机灵感</h2>
+              <div v-if="randomDream" class="random-dream">
+                <div class="dream-date">{{ randomDream.date }}</div>
+                <div class="dream-content">"{{ randomDream.content }}"</div>
+                <div class="dream-lucidity">
+                  清醒度: <span v-for="n in 5" :key="n" class="star">{{ n <= randomDream.lucidity ? '★' : '☆' }}</span>
+                </div>
+              </div>
+              <div v-else class="empty-dream">
+                点击按钮抽取一条旧灵感
+              </div>
+              <button class="btn-primary btn-large" @click="fetchRandomDream">
+                🎲 随机抽取
+              </button>
+            </div>
+
+            <div class="card">
+              <h2>📝 记录新梦境</h2>
+              <div class="form-group">
+                <label>日期</label>
+                <input v-model="newDream.date" type="date">
+              </div>
+              <div class="form-group">
+                <label>清醒度</label>
+                <div class="star-rating">
+                  <span
+                    v-for="n in 5"
+                    :key="n"
+                    class="star big"
+                    :class="{ active: n <= newDream.lucidity }"
+                    @click="newDream.lucidity = n"
+                  >★</span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>梦境内容</label>
+                <textarea v-model="newDream.content" rows="5" placeholder="描述你的梦境..."></textarea>
+              </div>
+              <button class="btn-primary btn-large" @click="addDream">保存梦境</button>
+            </div>
+          </div>
 
           <div class="card">
-            <h2>📝 记录新梦境</h2>
-            <div class="form-group">
-              <label>日期</label>
-              <input v-model="newDream.date" type="date">
-            </div>
-            <div class="form-group">
-              <label>清醒度</label>
-              <div class="star-rating">
-                <span
-                  v-for="n in 5"
-                  :key="n"
-                  class="star big"
-                  :class="{ active: n <= newDream.lucidity }"
-                  @click="newDream.lucidity = n"
-                >★</span>
+            <h2>
+              📚 梦境列表
+              <span v-if="selectedImage" class="filter-badge">
+                筛选: {{ selectedImage }}
+              </span>
+            </h2>
+            <div v-if="displayedDreams.length === 0" class="empty-dream">还没有记录梦境</div>
+            <div v-else class="dream-list">
+              <div v-for="dream in displayedDreams" :key="dream.id" class="dream-item">
+                <div class="dream-header">
+                  <span class="dream-date">{{ dream.date }}</span>
+                  <span class="dream-lucidity">
+                    <span v-for="n in 5" :key="n" class="star">{{ n <= dream.lucidity ? '★' : '☆' }}</span>
+                  </span>
+                </div>
+                <div class="dream-text">{{ dream.content }}</div>
+                <div v-if="dream.images && dream.images.length > 0" class="dream-images">
+                  <span
+                    v-for="img in dream.images"
+                    :key="img"
+                    class="dream-image-tag"
+                    @click="filterByImage(img)"
+                  >{{ img }}</span>
+                </div>
               </div>
             </div>
-            <div class="form-group">
-              <label>梦境内容</label>
-              <textarea v-model="newDream.content" rows="5" placeholder="描述你的梦境..."></textarea>
-            </div>
-            <button class="btn-primary btn-large" @click="addDream">保存梦境</button>
           </div>
-        </div>
-
-        <div class="card">
-          <h2>📚 梦境列表</h2>
-          <div v-if="dreams.length === 0" class="empty-dream">还没有记录梦境</div>
-          <div v-else class="dream-list">
-            <div v-for="dream in dreams" :key="dream.id" class="dream-item">
-              <div class="dream-header">
-                <span class="dream-date">{{ dream.date }}</span>
-                <span class="dream-lucidity">
-                  <span v-for="n in 5" :key="n" class="star">{{ n <= dream.lucidity ? '★' : '☆' }}</span>
-                </span>
-              </div>
-              <div class="dream-text">{{ dream.content }}</div>
-            </div>
-          </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   </div>
 

@@ -1,6 +1,6 @@
 const { createApp, ref, onMounted, computed } = Vue;
 
-const API_BASE = 'http://localhost:3001/api';
+const API_BASE = 'http://localhost:3102/api';
 
 createApp({
   setup() {
@@ -15,6 +15,8 @@ createApp({
     const dreams = ref([]);
     const randomDream = ref(null);
     const monthlyStats = ref({ count: 0, avgLucidity: 0 });
+    const imageStats = ref([]);
+    const selectedImage = ref(null);
 
     const now = new Date();
     const selectedYear = ref(now.getFullYear());
@@ -27,6 +29,21 @@ createApp({
       }
       return years;
     });
+
+    const displayedDreams = computed(() => {
+      if (!selectedImage.value) {
+        return dreams.value;
+      }
+      return dreams.value.filter(d => d.images && d.images.includes(selectedImage.value));
+    });
+
+    function getImageFontSize(count) {
+      const maxCount = imageStats.value.length > 0 ? imageStats.value[0].count : 1;
+      const minSize = 12;
+      const maxSize = 24;
+      const ratio = count / maxCount;
+      return `${minSize + (maxSize - minSize) * ratio}px`;
+    }
 
     const newDream = ref({
       content: '',
@@ -136,6 +153,27 @@ createApp({
       }
     }
 
+    async function fetchImageStats() {
+      try {
+        const data = await apiRequest('/images/stats');
+        imageStats.value = data;
+      } catch (e) {
+        console.error('获取意象统计失败', e);
+      }
+    }
+
+    function filterByImage(imageName) {
+      if (selectedImage.value === imageName) {
+        selectedImage.value = null;
+      } else {
+        selectedImage.value = imageName;
+      }
+    }
+
+    function clearImageFilter() {
+      selectedImage.value = null;
+    }
+
     async function fetchRandomDream() {
       try {
         const data = await apiRequest('/dreams/random');
@@ -191,6 +229,7 @@ createApp({
     function loadData() {
       fetchDreams();
       fetchMonthlyStats();
+      fetchImageStats();
     }
 
     function createWhiteNoise() {
@@ -266,6 +305,7 @@ createApp({
       handleLogin,
       handleLogout,
       dreams,
+      displayedDreams,
       randomDream,
       monthlyStats,
       newDream,
@@ -276,7 +316,12 @@ createApp({
       selectedYear,
       selectedMonth,
       yearOptions,
-      onMonthChange
+      onMonthChange,
+      imageStats,
+      selectedImage,
+      filterByImage,
+      clearImageFilter,
+      getImageFontSize
     };
   }
 }).mount('#app');
